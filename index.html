@@ -259,12 +259,20 @@
           <h3 class="font-semibold text-sm">Scatta o carica la foto del libro</h3>
           <p class="text-xs text-muted mt-0.5">Copertina, dorso o retro col codice a barre: Gemini AI riconosce titolo, autore, genere, pagine e ISBN.</p>
         </div>
-        <label class="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-theme surface-alt cursor-pointer hover:opacity-90 transition">
-          <span class="text-3xl">📷</span>
-          <span class="text-sm font-medium">Tocca per scattare foto o scegliere immagine</span>
-          <span class="text-xs text-muted">Su Android apre direttamente la fotocamera</span>
-          <input id="photo-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoSelected(event)" />
-        </label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="flex flex-col items-center justify-center gap-1.5 p-5 rounded-2xl border-2 border-dashed border-theme surface-alt cursor-pointer hover:opacity-90 transition text-center">
+            <span class="text-3xl">📷</span>
+            <span class="text-sm font-semibold">Scatta foto</span>
+            <span class="text-xs text-muted">Apre la fotocamera</span>
+            <input id="photo-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoSelected(event)" />
+          </label>
+          <label class="flex flex-col items-center justify-center gap-1.5 p-5 rounded-2xl border-2 border-dashed border-theme surface-alt cursor-pointer hover:opacity-90 transition text-center">
+            <span class="text-3xl">🖼️</span>
+            <span class="text-sm font-semibold">Scegli da Galleria</span>
+            <span class="text-xs text-muted">Foto già salvate su telefono o PC</span>
+            <input id="photo-gallery-input" type="file" accept="image/*" class="hidden" onchange="handlePhotoSelected(event)" />
+          </label>
+        </div>
         <div id="photo-preview-box" class="hidden flex items-center gap-3 p-3 rounded-xl surface-alt">
           <img id="photo-preview-img" class="w-16 h-20 object-cover rounded-lg border border-theme" alt="Anteprima" />
           <div class="flex-1 min-w-0">
@@ -284,8 +292,12 @@
           <button id="btn-start-scan" onclick="startBarcodeScanner()" class="btn-accent px-4 py-2.5 rounded-xl text-sm font-medium">Avvia fotocamera live</button>
           <button id="btn-stop-scan" onclick="stopBarcodeScanner()" class="hidden px-4 py-2.5 rounded-xl text-sm font-medium surface-alt border border-theme">Ferma fotocamera</button>
           <label class="px-4 py-2.5 rounded-xl text-sm font-medium surface-alt border border-theme cursor-pointer">
-            📷 Foto codice a barre
+            📷 Scatta codice
             <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleBarcodePhoto(event)" />
+          </label>
+          <label class="px-4 py-2.5 rounded-xl text-sm font-medium surface-alt border border-theme cursor-pointer">
+            🖼️ Da galleria
+            <input type="file" accept="image/*" class="hidden" onchange="handleBarcodePhoto(event)" />
           </label>
         </div>
         <div id="barcode-reader" class="hidden overflow-hidden rounded-xl border border-theme"></div>
@@ -1108,6 +1120,7 @@
     async function handlePhotoSelected(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
+      event.target.value = '';
       const previewBox = document.getElementById('photo-preview-box');
       const previewImg = document.getElementById('photo-preview-img');
       const statusEl = document.getElementById('photo-status');
