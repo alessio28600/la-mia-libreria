@@ -1,5 +1,5 @@
-const CACHE_NAME = 'la-mia-libreria-v1';
-const ASSETS = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'la-mia-libreria-v2';
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)));
@@ -18,6 +18,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetch(event.request).then(resp => {
+      const copy = resp.clone();
+      caches.open(CACHE_NAME).then(c => c.put(event.request, copy));
+      return resp;
+    }).catch(() => caches.match(event.request))
   );
 });

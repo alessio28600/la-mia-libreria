@@ -74,13 +74,14 @@
 
       <!-- Desktop Tabs -->
       <nav class="hidden md:flex items-center gap-1 surface-alt p-1 rounded-xl border border-theme">
-        <button onclick="switchTab('library')" data-tab="library" class="tab-btn px-4 py-1.5 rounded-lg text-sm transition">Libreria</button>
-        <button onclick="switchTab('analytics')" data-tab="analytics" class="tab-btn px-4 py-1.5 rounded-lg text-sm transition">Analytics</button>
-        <button onclick="switchTab('add')" data-tab="add" class="tab-btn px-4 py-1.5 rounded-lg text-sm transition">+ Aggiungi</button>
+        <button onclick="switchTab('library')" data-tab="library" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm transition">Libreria</button>
+        <button onclick="switchTab('wishlist')" data-tab="wishlist" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm transition">⭐ Desideri <span id="desk-wish-badge" class="hidden ml-1 px-1.5 py-0.5 text-[11px] rounded-full surface-alt font-mono"></span></button>
+        <button onclick="switchTab('analytics')" data-tab="analytics" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm transition">Analytics</button>
+        <button onclick="switchTab('add')" data-tab="add" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm transition">+ Aggiungi</button>
       </nav>
 
       <div class="flex items-center gap-1.5">
-        <button onclick="loadBooks(true)" title="Aggiorna dal Google Sheet" class="p-2 rounded-lg hover:opacity-80 surface-alt border border-theme text-sm">↻</button>
+        <button onclick="loadAllData(true)" title="Aggiorna dal Google Sheet" class="p-2 rounded-lg hover:opacity-80 surface-alt border border-theme text-sm">↻</button>
         <button onclick="toggleDark()" title="Cambia tema" class="p-2 rounded-lg hover:opacity-80 surface-alt border border-theme text-sm" id="theme-btn">🌙</button>
         <button onclick="openSettings()" id="settings-btn" title="Impostazioni connessione" class="hidden p-2 rounded-lg hover:opacity-80 surface-alt border border-theme text-sm">⚙️</button>
       </div>
@@ -106,7 +107,6 @@
 
     <!-- ==================== TAB 1: LIBRERIA ==================== -->
     <section id="view-library" class="space-y-4">
-      <!-- Search & Controls -->
       <div class="card rounded-2xl p-3 sm:p-4 space-y-3">
         <div class="flex flex-col sm:flex-row gap-2.5">
           <div class="relative flex-1">
@@ -142,7 +142,6 @@
         </div>
       </div>
 
-      <!-- Random Pick Callout -->
       <div id="random-pick" class="hidden card rounded-2xl p-4 flex items-center justify-between gap-3 border-l-4" style="border-left-color: var(--accent);">
         <div class="min-w-0">
           <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--accent);">Prossima lettura consigliata</p>
@@ -152,11 +151,41 @@
         <button onclick="document.getElementById('random-pick').classList.add('hidden')" class="text-muted text-lg px-2">×</button>
       </div>
 
-      <!-- Books Grid -->
       <div id="books-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
     </section>
 
-    <!-- ==================== TAB 2: ANALYTICS ==================== -->
+    <!-- ==================== TAB 2: LISTA DEI DESIDERI ==================== -->
+    <section id="view-wishlist" class="hidden space-y-4">
+      <div id="wishlist-upgrade-banner" class="hidden card rounded-2xl p-4 border-l-4" style="border-left-color: var(--accent);">
+        <p class="font-semibold text-sm">Aggiorna Apps Script per attivare la Lista dei desideri</p>
+        <p class="text-xs text-muted mt-1">Incolla il nuovo <code>Code.gs</code> in Apps Script e pubblica una <b>Nuova versione</b> in <i>Gestisci deployment</i>.</p>
+      </div>
+
+      <div class="card rounded-2xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted text-sm">🔍</span>
+            <input id="wish-search" type="search" placeholder="Cerca nei desideri per titolo, autore o genere..."
+              oninput="renderWishlist()"
+              class="w-full pl-9 pr-3 py-2.5 rounded-xl surface-alt border border-theme text-sm focus:outline-none focus:ring-2" style="--tw-ring-color: var(--accent);" />
+          </div>
+          <div class="flex gap-2">
+            <select id="wish-genre-filter" onchange="renderWishlist()" class="flex-1 sm:w-48 px-3 py-2.5 rounded-xl surface-alt border border-theme text-sm">
+              <option value="">Tutti i generi</option>
+            </select>
+            <button onclick="openAddWishlist()" class="btn-accent px-4 py-2.5 rounded-xl text-sm font-medium shrink-0">+ Desiderio</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-muted">
+          <span>Libri che vuoi comprare (non conteggiati negli Analytics)</span>
+          <span id="wish-count" class="font-mono"></span>
+        </div>
+      </div>
+
+      <div id="wishlist-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- ==================== TAB 3: ANALYTICS ==================== -->
     <section id="view-analytics" class="hidden space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="font-bold text-lg">Statistiche di Lettura</h2>
@@ -167,10 +196,8 @@
         </div>
       </div>
 
-      <!-- KPI Cards -->
       <div id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
 
-      <!-- Completion Bar -->
       <div class="card rounded-2xl p-4">
         <div class="flex items-center justify-between text-sm mb-2">
           <span class="font-semibold">Completamento libreria</span>
@@ -181,9 +208,7 @@
         </div>
       </div>
 
-      <!-- Charts Row -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Genres Chart -->
         <div class="card rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h3 class="font-semibold text-sm">Libri per Genere</h3>
@@ -195,7 +220,6 @@
           <div id="chart-genres" class="space-y-2.5"></div>
         </div>
 
-        <!-- Top Authors Chart -->
         <div class="card rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h3 class="font-semibold text-sm">Top 12 Autori</h3>
@@ -205,14 +229,13 @@
         </div>
       </div>
 
-      <!-- Page Length Distribution -->
       <div class="card rounded-2xl p-4 space-y-3">
         <h3 class="font-semibold text-sm">Distribuzione per Lunghezza (Pagine)</h3>
         <div id="chart-lengths" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
       </div>
     </section>
 
-    <!-- ==================== TAB 3: AGGIUNGI LIBRO ==================== -->
+    <!-- ==================== TAB 4: AGGIUNGI LIBRO ==================== -->
     <section id="view-add" class="hidden max-w-2xl mx-auto space-y-4">
       <!-- Input Method Switcher -->
       <div class="grid grid-cols-3 gap-2">
@@ -253,11 +276,9 @@
 
       <!-- Mode B: Barcode Scanner -->
       <div id="panel-barcode" class="hidden card rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="font-semibold text-sm">Scansiona codice a barre ISBN</h3>
-            <p class="text-xs text-muted mt-0.5">Inquadra il codice EAN-13 sul retro del libro oppure inseriscilo a mano.</p>
-          </div>
+        <div>
+          <h3 class="font-semibold text-sm">Scansiona codice a barre ISBN</h3>
+          <p class="text-xs text-muted mt-0.5">Inquadra il codice EAN-13 sul retro del libro oppure inseriscilo a mano.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="btn-start-scan" onclick="startBarcodeScanner()" class="btn-accent px-4 py-2.5 rounded-xl text-sm font-medium">Avvia fotocamera live</button>
@@ -290,12 +311,22 @@
         <div id="search-results" class="space-y-2"></div>
       </div>
 
-      <!-- Unified Book Form (Pre-filled by Photo / Barcode / Search, or Manual) -->
+      <!-- Unified Book Form -->
       <form id="book-form" onsubmit="submitBookForm(event)" class="card rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between">
           <h3 id="form-heading" class="font-semibold text-sm">Dettagli libro da salvare</h3>
           <button type="button" onclick="resetBookForm()" class="text-xs text-muted underline">Pulisci</button>
         </div>
+
+        <!-- Destination selector (hidden while editing existing item) -->
+        <div id="dest-selector" class="space-y-1.5">
+          <label class="block text-xs text-muted">Dove vuoi aggiungerlo?</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="setFormTarget('library')" data-target="library" class="target-btn px-3 py-2.5 rounded-xl border border-theme text-sm font-medium transition">📚 La Mia Libreria</button>
+            <button type="button" onclick="setFormTarget('wishlist')" data-target="wishlist" class="target-btn px-3 py-2.5 rounded-xl border border-theme text-sm font-medium transition">⭐ Lista dei desideri</button>
+          </div>
+        </div>
+
         <input type="hidden" id="f-id" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="sm:col-span-2">
@@ -324,13 +355,13 @@
           </div>
         </div>
 
-        <label class="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+        <label id="f-read-wrap" class="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
           <input id="f-read" type="checkbox" class="w-5 h-5 rounded accent-emerald-600" />
           <span class="text-sm font-medium">Già letto</span>
         </label>
 
         <div class="flex gap-2 pt-2">
-          <button id="btn-save-book" type="submit" class="flex-1 btn-accent py-2.5 rounded-xl text-sm font-semibold">Salva nel Google Sheet</button>
+          <button id="btn-save-book" type="submit" class="flex-1 btn-accent py-2.5 rounded-xl text-sm font-semibold">Salva nella Libreria</button>
           <button id="btn-delete-book" type="button" onclick="confirmDeleteEditing()" class="hidden px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium">Elimina</button>
         </div>
       </form>
@@ -338,14 +369,17 @@
   </main>
 
   <!-- MOBILE BOTTOM NAVIGATION (Android) -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-theme card flex items-center justify-around h-16 px-2">
-    <button onclick="switchTab('library')" data-tab="library" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-xs">
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-theme card flex items-center justify-around h-16 px-1">
+    <button onclick="switchTab('library')" data-tab="library" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-[11px]">
       <span class="text-lg">📚</span><span>Libreria</span>
     </button>
-    <button onclick="switchTab('analytics')" data-tab="analytics" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-xs">
+    <button onclick="switchTab('wishlist')" data-tab="wishlist" class="mob-tab relative flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-[11px]">
+      <span class="text-lg">⭐</span><span>Desideri</span>
+    </button>
+    <button onclick="switchTab('analytics')" data-tab="analytics" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-[11px]">
       <span class="text-lg">📊</span><span>Analytics</span>
     </button>
-    <button onclick="switchTab('add')" data-tab="add" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-xs">
+    <button onclick="switchTab('add')" data-tab="add" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-[11px]">
       <span class="text-lg">➕</span><span>Aggiungi</span>
     </button>
   </nav>
@@ -364,7 +398,7 @@
             class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" />
         </div>
         <div>
-          <label class="block text-xs text-muted mb-1">Token segreto (solo se impostato in APP_TOKEN)</label>
+          <label class="block text-xs text-muted mb-1">Token segreto (valore di APP_TOKEN)</label>
           <input id="cfg-token" type="password" placeholder="Opzionale"
             class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" />
         </div>
@@ -394,25 +428,29 @@
 
     const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
     let BOOKS = [];
+    let WISHLIST = [];
+    let wishlistSupported = true;
     let currentTab = 'library';
     let statusFilter = 'all';
     let analyticsScope = 'read';
     let genreMetric = 'count';
+    let formTarget = 'library'; // 'library' | 'wishlist'
     let html5Qr = null;
 
     // ---- INIT ----
     (function init() {
-      // Theme
       if (localStorage.getItem('lib_dark') === '1') {
         document.documentElement.classList.add('dark');
         document.getElementById('theme-btn').textContent = '☀️';
       }
-      // Populate genre selects
       const gf = document.getElementById('genre-filter');
+      const wgf = document.getElementById('wish-genre-filter');
       const fg = document.getElementById('f-genre');
       GENRES.forEach(g => {
-        gf.insertAdjacentHTML('beforeend', `<option value="${esc(g)}">${esc(g)}</option>`);
-        fg.insertAdjacentHTML('beforeend', `<option value="${esc(g)}">${esc(g)}</option>`);
+        const opt = `<option value="${esc(g)}">${esc(g)}</option>`;
+        gf.insertAdjacentHTML('beforeend', opt);
+        wgf.insertAdjacentHTML('beforeend', opt);
+        fg.insertAdjacentHTML('beforeend', opt);
       });
 
       if (!IS_GAS) {
@@ -428,13 +466,14 @@
       switchTab('library');
       setStatusFilter('all');
       setAddMode('photo');
-      loadBooks();
+      setFormTarget('library');
+      loadAllData();
     })();
 
     function getApiUrl() { return (localStorage.getItem('lib_api_url') || '').trim(); }
     function getApiToken() { return (localStorage.getItem('lib_api_token') || '').trim(); }
 
-    // ---- UNIFIED BACKEND CALLER (Works in both GAS and Standalone PWA) ----
+    // ---- UNIFIED BACKEND CALLER ----
     function apiCall(action, payload = {}) {
       return new Promise((resolve, reject) => {
         if (IS_GAS) {
@@ -442,11 +481,17 @@
             .withSuccessHandler(resolve)
             .withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))));
           switch (action) {
+            case 'getAllData': runner.getAllData(); break;
             case 'getBooks': runner.getBooks(); break;
             case 'addBook': runner.addBook(payload); break;
             case 'toggleRead': runner.toggleRead(payload.id, payload.read); break;
             case 'updateBook': runner.updateBook(payload); break;
             case 'deleteBook': runner.deleteBook(payload.id); break;
+            case 'getWishlist': runner.getWishlist(); break;
+            case 'addWishlist': runner.addWishlist(payload); break;
+            case 'updateWishlist': runner.updateWishlist(payload); break;
+            case 'deleteWishlist': runner.deleteWishlist(payload.id); break;
+            case 'moveWishlistToLibrary': runner.moveWishlistToLibrary(payload.id); break;
             case 'lookupByIsbn': runner.lookupByIsbn(payload.isbn); break;
             case 'searchBooks': runner.searchBooks(payload.query); break;
             case 'analyzePhoto': runner.analyzeBookPhoto(payload.imageBase64, payload.mimeType); break;
@@ -474,17 +519,34 @@
       });
     }
 
-    // ---- DATA LOADING ----
-    async function loadBooks(showMsg = false) {
+    // ---- DATA LOADING (Backwards-compatible with v1 Code.gs) ----
+    async function loadAllData(showMsg = false) {
       if (!IS_GAS && !getApiUrl()) {
         document.getElementById('header-subtitle').textContent = 'Non connesso';
         return;
       }
       document.getElementById('header-subtitle').textContent = 'Sincronizzazione...';
       try {
-        BOOKS = await apiCall('getBooks');
+        try {
+          const all = await apiCall('getAllData');
+          BOOKS = all.books || [];
+          WISHLIST = all.wishlist || [];
+          wishlistSupported = true;
+          document.getElementById('wishlist-upgrade-banner').classList.add('hidden');
+        } catch (v2Err) {
+          // Fallback se l'utente ha ancora Code.gs v1 in Apps Script
+          if (String(v2Err.message).includes('sconosciuta')) {
+            BOOKS = await apiCall('getBooks');
+            WISHLIST = [];
+            wishlistSupported = false;
+            document.getElementById('wishlist-upgrade-banner').classList.remove('hidden');
+          } else {
+            throw v2Err;
+          }
+        }
         updateHeaderStats();
         renderLibrary();
+        renderWishlist();
         renderAnalytics();
         if (showMsg) toast('Libreria aggiornata dal Google Sheet!');
       } catch (err) {
@@ -498,14 +560,22 @@
       const read = BOOKS.filter(b => b.read).length;
       const pagesRead = BOOKS.filter(b => b.read).reduce((s, b) => s + (b.pages || 0), 0);
       document.getElementById('header-subtitle').textContent =
-        `${read}/${total} letti · ${pagesRead.toLocaleString('it-IT')} pagine`;
+        `${read}/${total} letti · ${pagesRead.toLocaleString('it-IT')} pag.${WISHLIST.length ? ' · ⭐ ' + WISHLIST.length : ''}`;
+
+      const badge = document.getElementById('desk-wish-badge');
+      if (WISHLIST.length > 0) {
+        badge.textContent = WISHLIST.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
     }
 
     // ---- TABS & UI HELPERS ----
     function switchTab(tab) {
       if (currentTab === 'add' && tab !== 'add') stopBarcodeScanner();
       currentTab = tab;
-      ['library', 'analytics', 'add'].forEach(t => {
+      ['library', 'wishlist', 'analytics', 'add'].forEach(t => {
         document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -519,6 +589,7 @@
         else btn.classList.remove('text-muted');
       });
       if (tab === 'analytics') renderAnalytics();
+      if (tab === 'wishlist') renderWishlist();
     }
 
     function toggleDark() {
@@ -533,7 +604,7 @@
       el.style.borderColor = isErr ? '#DC2626' : 'var(--accent)';
       el.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3500);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3800);
     }
 
     function esc(s) {
@@ -647,16 +718,86 @@
       document.getElementById('random-pick').classList.remove('hidden');
     }
 
-    // ---- TAB 2: ANALYTICS ----
-    function setAnalyticsScope(sc) {
-      analyticsScope = sc;
-      renderAnalytics();
+    // ---- TAB 2: WISHLIST (LISTA DEI DESIDERI) ----
+    function openAddWishlist() {
+      resetBookForm();
+      setFormTarget('wishlist');
+      switchTab('add');
     }
 
-    function setGenreMetric(m) {
-      genreMetric = m;
-      renderAnalytics();
+    function renderWishlist() {
+      const q = (document.getElementById('wish-search').value || '').trim().toLowerCase();
+      const g = document.getElementById('wish-genre-filter').value;
+      const list = WISHLIST.filter(b => {
+        if (g && b.genre !== g) return false;
+        if (q && !`${b.title} ${b.author} ${b.genre} ${b.isbn}`.toLowerCase().includes(q)) return false;
+        return true;
+      }).sort((a, b) => (b.id || 0) - (a.id || 0));
+
+      document.getElementById('wish-count').textContent = `${list.length} libri`;
+      const container = document.getElementById('wishlist-grid');
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="col-span-full text-center py-12 card rounded-2xl p-6 space-y-2">
+            <div class="text-3xl">⭐</div>
+            <p class="font-semibold text-sm">La tua Lista dei desideri è vuota</p>
+            <p class="text-xs text-muted">Quando trovi un libro interessante in libreria o online, fotografalo o cercalo e salvalo qui!</p>
+            <button onclick="openAddWishlist()" class="btn-accent mt-2 px-4 py-2 rounded-xl text-xs font-semibold">+ Aggiungi il primo desiderio</button>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(b => {
+        const coverHtml = b.cover
+          ? `<img src="${esc(b.cover)}" loading="lazy" alt="" class="w-12 h-16 object-cover rounded-lg border border-theme shrink-0 surface-alt" onerror="this.style.display='none'" />`
+          : `<div class="w-12 h-16 rounded-lg border border-theme shrink-0 flex items-center justify-center text-xs font-bold text-center px-1 surface-alt text-muted">⭐</div>`;
+
+        return `
+          <article class="card rounded-2xl p-3.5 flex gap-3 items-start hover:shadow-sm transition">
+            ${coverHtml}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-semibold text-sm leading-snug line-clamp-2">${esc(b.title)}</h3>
+                <button onclick="editWishlist(${b.id})" title="Modifica" class="text-muted hover:opacity-70 text-xs shrink-0 px-1">✏️</button>
+              </div>
+              <p class="text-xs text-muted truncate mt-0.5">${esc(b.author)}</p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                <span class="text-[11px] px-2 py-0.5 rounded-md surface-alt text-muted">${esc(b.genre)}</span>
+                ${b.pages ? `<span class="text-[11px] text-muted font-mono">${b.pages} pag.</span>` : ''}
+              </div>
+              <div class="mt-2.5 flex items-center gap-2">
+                <button onclick="handleMoveToLibrary(${b.id})"
+                  class="btn-accent px-3 py-1 rounded-full text-xs font-semibold hover:opacity-90 transition">
+                  📥 Comprato → Libreria
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
     }
+
+    async function handleMoveToLibrary(id) {
+      const item = WISHLIST.find(x => x.id === id);
+      if (!item) return;
+      toast(`Spostamento "${item.title}" in Libreria...`);
+      try {
+        const res = await apiCall('moveWishlistToLibrary', { id });
+        WISHLIST = WISHLIST.filter(x => x.id !== id);
+        if (res && res.movedBook) BOOKS.push(res.movedBook);
+        updateHeaderStats();
+        renderWishlist();
+        renderLibrary();
+        renderAnalytics();
+        toast(`"${item.title}" spostato nella tua Libreria!`);
+      } catch (err) {
+        toast('Errore spostamento: ' + err.message, true);
+      }
+    }
+
+    // ---- TAB 3: ANALYTICS ----
+    function setAnalyticsScope(sc) { analyticsScope = sc; renderAnalytics(); }
+    function setGenreMetric(m) { genreMetric = m; renderAnalytics(); }
 
     function renderAnalytics() {
       document.querySelectorAll('.scope-btn').forEach(btn => {
@@ -695,7 +836,6 @@
       document.getElementById('completion-label').textContent = `${readBooks.length}/${totalBooks} (${pct}%)`;
       document.getElementById('completion-bar').style.width = pct + '%';
 
-      // Genres bar chart
       const genreStats = {};
       scoped.forEach(b => {
         const g = b.genre || 'Narrativa';
@@ -722,7 +862,6 @@
         `;
       }).join('') || '<p class="text-xs text-muted">Nessun dato.</p>';
 
-      // Top 12 Authors (stacked read vs unread)
       const authorStats = {};
       BOOKS.forEach(b => {
         const a = b.author || 'Autori vari';
@@ -757,7 +896,6 @@
         `;
       }).join('');
 
-      // Length buckets
       const buckets = [
         { label: 'Brevi (< 180 pag.)', count: 0 },
         { label: 'Medi (180 – 350)', count: 0 },
@@ -794,7 +932,7 @@
       renderLibrary();
     }
 
-    // ---- TAB 3: ADD / EDIT BOOK ----
+    // ---- TAB 4: ADD / EDIT BOOK OR WISHLIST ----
     function setAddMode(mode) {
       if (mode !== 'barcode') stopBarcodeScanner();
       ['photo', 'barcode', 'search'].forEach(m => {
@@ -805,6 +943,23 @@
         btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
         btn.style.background = active ? 'var(--accent-soft)' : 'var(--surface)';
       });
+    }
+
+    function setFormTarget(target) {
+      formTarget = target;
+      document.querySelectorAll('.target-btn').forEach(btn => {
+        const active = btn.dataset.target === target;
+        btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
+        btn.style.background = active ? 'var(--accent-soft)' : 'var(--surface-alt)';
+      });
+      const isWish = target === 'wishlist';
+      document.getElementById('f-read-wrap').classList.toggle('hidden', isWish);
+      const editId = document.getElementById('f-id').value;
+      if (!editId) {
+        document.getElementById('btn-save-book').textContent = isWish
+          ? 'Salva nella Lista dei desideri'
+          : 'Salva nella Libreria';
+      }
     }
 
     function fillBookForm(data) {
@@ -820,15 +975,18 @@
     function resetBookForm() {
       document.getElementById('book-form').reset();
       document.getElementById('f-id').value = '';
+      document.getElementById('dest-selector').classList.remove('hidden');
       document.getElementById('form-heading').textContent = 'Dettagli libro da salvare';
-      document.getElementById('btn-save-book').textContent = 'Salva nel Google Sheet';
       document.getElementById('btn-delete-book').classList.add('hidden');
+      setFormTarget(formTarget);
     }
 
     function editBook(id) {
       const b = BOOKS.find(x => x.id === id);
       if (!b) return;
       switchTab('add');
+      setFormTarget('library');
+      document.getElementById('dest-selector').classList.add('hidden');
       document.getElementById('f-id').value = b.id;
       document.getElementById('f-title').value = b.title;
       document.getElementById('f-author').value = b.author;
@@ -838,7 +996,26 @@
       document.getElementById('f-cover').value = b.cover || '';
       document.getElementById('f-read').checked = Boolean(b.read);
       document.getElementById('form-heading').textContent = `Modifica libro #${b.id}`;
-      document.getElementById('btn-save-book').textContent = 'Aggiorna nel Google Sheet';
+      document.getElementById('btn-save-book').textContent = 'Aggiorna nella Libreria';
+      document.getElementById('btn-delete-book').classList.remove('hidden');
+      document.getElementById('book-form').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function editWishlist(id) {
+      const b = WISHLIST.find(x => x.id === id);
+      if (!b) return;
+      switchTab('add');
+      setFormTarget('wishlist');
+      document.getElementById('dest-selector').classList.add('hidden');
+      document.getElementById('f-id').value = b.id;
+      document.getElementById('f-title').value = b.title;
+      document.getElementById('f-author').value = b.author;
+      document.getElementById('f-genre').value = GENRES.includes(b.genre) ? b.genre : 'Narrativa';
+      document.getElementById('f-pages').value = b.pages || '';
+      document.getElementById('f-isbn').value = b.isbn || '';
+      document.getElementById('f-cover').value = b.cover || '';
+      document.getElementById('form-heading').textContent = `Modifica desiderio #${b.id}`;
+      document.getElementById('btn-save-book').textContent = 'Aggiorna nei Desideri';
       document.getElementById('btn-delete-book').classList.remove('hidden');
       document.getElementById('book-form').scrollIntoView({ behavior: 'smooth' });
     }
@@ -847,6 +1024,7 @@
       e.preventDefault();
       const btn = document.getElementById('btn-save-book');
       const editId = document.getElementById('f-id').value;
+      const isWish = formTarget === 'wishlist';
       const payload = {
         id: editId ? Number(editId) : undefined,
         title: document.getElementById('f-title').value.trim(),
@@ -860,39 +1038,67 @@
       btn.disabled = true;
       btn.textContent = 'Salvataggio...';
       try {
-        if (editId) {
-          const updated = await apiCall('updateBook', payload);
-          const idx = BOOKS.findIndex(b => b.id === updated.id);
-          if (idx >= 0) BOOKS[idx] = updated;
-          toast('Libro aggiornato!');
+        if (isWish) {
+          if (editId) {
+            const updated = await apiCall('updateWishlist', payload);
+            const idx = WISHLIST.findIndex(b => b.id === updated.id);
+            if (idx >= 0) WISHLIST[idx] = updated;
+            toast('Desiderio aggiornato!');
+          } else {
+            const created = await apiCall('addWishlist', payload);
+            WISHLIST.push(created);
+            toast(`Aggiunto ai desideri: ${created.title}`);
+          }
+          resetBookForm();
+          updateHeaderStats();
+          renderWishlist();
+          switchTab('wishlist');
         } else {
-          const created = await apiCall('addBook', payload);
-          BOOKS.push(created);
-          toast(`Aggiunto: ${created.title}`);
+          if (editId) {
+            const updated = await apiCall('updateBook', payload);
+            const idx = BOOKS.findIndex(b => b.id === updated.id);
+            if (idx >= 0) BOOKS[idx] = updated;
+            toast('Libro aggiornato!');
+          } else {
+            const created = await apiCall('addBook', payload);
+            BOOKS.push(created);
+            toast(`Aggiunto in Libreria: ${created.title}`);
+          }
+          resetBookForm();
+          updateHeaderStats();
+          renderLibrary();
+          switchTab('library');
         }
-        resetBookForm();
-        updateHeaderStats();
-        renderLibrary();
-        switchTab('library');
       } catch (err) {
         toast('Errore: ' + err.message, true);
       } finally {
         btn.disabled = false;
-        btn.textContent = editId ? 'Aggiorna nel Google Sheet' : 'Salva nel Google Sheet';
+        setFormTarget(formTarget);
       }
     }
 
     async function confirmDeleteEditing() {
       const id = Number(document.getElementById('f-id').value);
-      if (!id || !confirm('Eliminare definitivamente questo libro dal Google Sheet?')) return;
+      const isWish = formTarget === 'wishlist';
+      if (!id || !confirm(isWish ? 'Rimuovere questo libro dalla Lista dei desideri?' : 'Eliminare definitivamente questo libro dalla Libreria?')) return;
       try {
-        await apiCall('deleteBook', { id });
-        BOOKS = BOOKS.filter(b => b.id !== id);
-        resetBookForm();
-        updateHeaderStats();
-        renderLibrary();
-        switchTab('library');
-        toast('Libro eliminato.');
+        if (isWish) {
+          await apiCall('deleteWishlist', { id });
+          WISHLIST = WISHLIST.filter(b => b.id !== id);
+          resetBookForm();
+          updateHeaderStats();
+          renderWishlist();
+          switchTab('wishlist');
+          toast('Rimosso dai desideri.');
+        } else {
+          await apiCall('deleteBook', { id });
+          BOOKS = BOOKS.filter(b => b.id !== id);
+          resetBookForm();
+          updateHeaderStats();
+          renderLibrary();
+          switchTab('library');
+          toast('Libro eliminato.');
+        }
       } catch (err) {
         toast('Errore eliminazione: ' + err.message, true);
       }
@@ -914,7 +1120,7 @@
         const result = await apiCall('analyzePhoto', { imageBase64: dataUrl, mimeType: 'image/jpeg' });
         fillBookForm(result);
         statusEl.textContent = `Riconosciuto: ${result.title || 'Controlla i campi sotto'}`;
-        toast('Libro riconosciuto da Gemini! Controlla e premi Salva.');
+        toast('Libro riconosciuto da Gemini! Scegli Libreria o Desideri e salva.');
       } catch (err) {
         statusEl.textContent = 'Errore analisi: ' + err.message;
         toast('Errore Gemini: ' + err.message, true);
@@ -946,7 +1152,7 @@
       });
     }
 
-    // ---- BARCODE SCANNER (LIVE + PHOTO FALLBACK) ----
+    // ---- BARCODE SCANNER ----
     async function startBarcodeScanner() {
       const box = document.getElementById('barcode-reader');
       box.classList.remove('hidden');
@@ -967,7 +1173,7 @@
         );
       } catch (err) {
         stopBarcodeScanner();
-        toast('Fotocamera live bloccata qui: usa il tasto "📷 Foto codice a barre" o la PWA esterna.', true);
+        toast('Fotocamera live bloccata: usa il tasto "📷 Foto codice a barre".', true);
       }
     }
 
@@ -991,7 +1197,6 @@
         document.getElementById('manual-isbn').value = decoded;
         await runIsbnLookup(decoded);
       } catch (e) {
-        // Fallback: manda la foto direttamente a Gemini AI che legge sia il codice che la copertina!
         toast('Decodifica locale fallita, passo a Gemini AI...');
         await handlePhotoSelected(event);
       }
@@ -1052,7 +1257,7 @@
       const item = window._searchResults && window._searchResults[idx];
       if (!item) return;
       fillBookForm(item);
-      toast('Campi compilati! Controlla e premi Salva.');
+      toast('Campi compilati! Scegli Libreria o Desideri e salva.');
     }
 
     // ---- SETTINGS MODAL ----
@@ -1069,7 +1274,7 @@
       localStorage.setItem('lib_api_token', document.getElementById('cfg-token').value.trim());
       document.getElementById('setup-banner').classList.add('hidden');
       closeSettings();
-      loadBooks(true);
+      loadAllData(true);
     }
   </script>
 </body>
