@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF8F5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>La Mia Libreria</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --surface-alt: #F3EFE8;
+      --ink: #1C1917;
+      --muted: #78716C;
+      --border: #E7E2DA;
+      --accent: #B45309;
+      --accent-soft: #FEF3C7;
+      --read: #047857;
+      --read-soft: #D1FAE5;
+    }
+    html.dark {
+      --bg: #141210;
+      --surface: #1F1C19;
+      --surface-alt: #292521;
+      --ink: #F5F2ED;
+      --muted: #A8A29E;
+      --border: #332E29;
+      --accent: #F59E0B;
+      --accent-soft: #452B0B;
+      --read: #34D399;
+      --read-soft: #064E3B;
+    }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 84px;
+    }
+    .card { background: var(--surface); border: 1px solid var(--border); }
+    .surface-alt { background: var(--surface-alt); }
+    .text-muted { color: var(--muted); }
+    .border-theme { border-color: var(--border); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    html.dark .btn-accent { color: #141210; font-weight: 600; }
+    .badge-read { background: var(--read-soft); color: var(--read); }
+    .badge-unread { background: var(--surface-alt); color: var(--muted); }
+    .nav-active { color: var(--accent); font-weight: 600; }
+    #barcode-reader video { border-radius: 12px; width: 100% !important; }
+    @media (min-width: 768px) {
+      body { padding-bottom: 32px; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-30 border-b border-theme backdrop-blur-md" style="background: color-mix(in srgb, var(--bg) 90%, transparent);">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="text-xl" aria-hidden="true">📚</span>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base sm:text-lg leading-tight truncate">La Mia Libreria</h1>
+          <p id="header-subtitle" class="text-xs text-muted truncate">Caricamento...</p>
+        </div>
+      </div>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden md:flex items-center gap-1 surface-alt p-1 rounded-xl border border-theme">
+        <button onclick="switchTab('library')" data-tab="library" class="tab-btn px-4 py-1.5 rounded-lg text-sm transition">Libreria</button>
+        <button onclick="switchTab('analytics')" data-tab="analytics" class="tab-btn px-4 py-1.5 rounded-lg text-sm transition">Analytics</button>
+        <button onclick="switchTab('add')" data-tab="add" class="tab-btn px-4 py-1.5 rounded-lg text-sm transition">+ Aggiungi</button>
+      </nav>
+
+      <div class="flex items-center gap-1.5">
+        <button onclick="loadBooks(true)" title="Aggiorna dal Google Sheet" class="p-2 rounded-lg hover:opacity-80 surface-alt border border-theme text-sm">↻</button>
+        <button onclick="toggleDark()" title="Cambia tema" class="p-2 rounded-lg hover:opacity-80 surface-alt border border-theme text-sm" id="theme-btn">🌙</button>
+        <button onclick="openSettings()" id="settings-btn" title="Impostazioni connessione" class="hidden p-2 rounded-lg hover:opacity-80 surface-alt border border-theme text-sm">⚙️</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium border border-theme card max-w-sm text-center"></div>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-6xl mx-auto px-4 py-4 sm:py-6">
+
+    <!-- BANNER CONFIGURAZIONE PWA ESTERNA -->
+    <div id="setup-banner" class="hidden mb-4 p-4 rounded-2xl card border-l-4" style="border-left-color: var(--accent);">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p class="font-semibold text-sm">Collega il tuo Google Sheet</p>
+          <p class="text-xs text-muted mt-0.5">Inserisci l'URL della tua Web App Google Apps Script per sincronizzare la libreria.</p>
+        </div>
+        <button onclick="openSettings()" class="btn-accent px-4 py-2 rounded-xl text-sm font-medium shrink-0">Configura URL</button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: LIBRERIA ==================== -->
+    <section id="view-library" class="space-y-4">
+      <!-- Search & Controls -->
+      <div class="card rounded-2xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted text-sm">🔍</span>
+            <input id="search-input" type="search" placeholder="Cerca titolo, autore, genere o ISBN..."
+              oninput="renderLibrary()"
+              class="w-full pl-9 pr-3 py-2.5 rounded-xl surface-alt border border-theme text-sm focus:outline-none focus:ring-2" style="--tw-ring-color: var(--accent);" />
+          </div>
+          <div class="flex gap-2">
+            <select id="genre-filter" onchange="renderLibrary()" class="flex-1 sm:w-48 px-3 py-2.5 rounded-xl surface-alt border border-theme text-sm">
+              <option value="">Tutti i generi</option>
+            </select>
+            <select id="sort-select" onchange="renderLibrary()" class="flex-1 sm:w-44 px-3 py-2.5 rounded-xl surface-alt border border-theme text-sm">
+              <option value="id-desc">Più recenti</option>
+              <option value="title-asc">Titolo A→Z</option>
+              <option value="author-asc">Autore A→Z</option>
+              <option value="pages-desc">Più lunghi</option>
+              <option value="pages-asc">Più brevi</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button onclick="setStatusFilter('all')" data-status="all" class="status-pill px-3 py-1.5 rounded-full text-xs font-medium border border-theme transition">Tutti</button>
+            <button onclick="setStatusFilter('read')" data-status="read" class="status-pill px-3 py-1.5 rounded-full text-xs font-medium border border-theme transition">✓ Letti</button>
+            <button onclick="setStatusFilter('unread')" data-status="unread" class="status-pill px-3 py-1.5 rounded-full text-xs font-medium border border-theme transition">○ Da leggere</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="results-count" class="text-xs text-muted"></span>
+            <button onclick="pickRandomBook()" class="px-3 py-1.5 rounded-full text-xs font-medium surface-alt border border-theme hover:opacity-80">🎲 Cosa leggo?</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Random Pick Callout -->
+      <div id="random-pick" class="hidden card rounded-2xl p-4 flex items-center justify-between gap-3 border-l-4" style="border-left-color: var(--accent);">
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--accent);">Prossima lettura consigliata</p>
+          <p id="random-pick-title" class="font-bold text-base truncate mt-0.5"></p>
+          <p id="random-pick-meta" class="text-xs text-muted"></p>
+        </div>
+        <button onclick="document.getElementById('random-pick').classList.add('hidden')" class="text-muted text-lg px-2">×</button>
+      </div>
+
+      <!-- Books Grid -->
+      <div id="books-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- ==================== TAB 2: ANALYTICS ==================== -->
+    <section id="view-analytics" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-bold text-lg">Statistiche di Lettura</h2>
+        <div class="flex items-center gap-1 surface-alt p-1 rounded-xl border border-theme text-xs">
+          <button onclick="setAnalyticsScope('read')" data-scope="read" class="scope-btn px-3 py-1.5 rounded-lg font-medium">Solo Letti</button>
+          <button onclick="setAnalyticsScope('all')" data-scope="all" class="scope-btn px-3 py-1.5 rounded-lg font-medium">Tutti</button>
+          <button onclick="setAnalyticsScope('unread')" data-scope="unread" class="scope-btn px-3 py-1.5 rounded-lg font-medium">Da Leggere</button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+      <!-- Completion Bar -->
+      <div class="card rounded-2xl p-4">
+        <div class="flex items-center justify-between text-sm mb-2">
+          <span class="font-semibold">Completamento libreria</span>
+          <span id="completion-label" class="font-mono text-xs text-muted"></span>
+        </div>
+        <div class="w-full h-3 rounded-full surface-alt overflow-hidden">
+          <div id="completion-bar" class="h-full rounded-full transition-all duration-500" style="background: var(--read); width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Genres Chart -->
+        <div class="card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-semibold text-sm">Libri per Genere</h3>
+            <div class="flex surface-alt p-0.5 rounded-lg border border-theme text-xs">
+              <button onclick="setGenreMetric('count')" id="gm-count" class="px-2.5 py-1 rounded-md font-medium">Libri</button>
+              <button onclick="setGenreMetric('pages')" id="gm-pages" class="px-2.5 py-1 rounded-md font-medium">Pagine</button>
+            </div>
+          </div>
+          <div id="chart-genres" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Top Authors Chart -->
+        <div class="card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-semibold text-sm">Top 12 Autori</h3>
+            <span class="text-xs text-muted">Verde = letti · Grigio = da leggere</span>
+          </div>
+          <div id="chart-authors" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Page Length Distribution -->
+      <div class="card rounded-2xl p-4 space-y-3">
+        <h3 class="font-semibold text-sm">Distribuzione per Lunghezza (Pagine)</h3>
+        <div id="chart-lengths" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: AGGIUNGI LIBRO ==================== -->
+    <section id="view-add" class="hidden max-w-2xl mx-auto space-y-4">
+      <!-- Input Method Switcher -->
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="setAddMode('photo')" data-addmode="photo" class="addmode-btn card rounded-2xl p-3 text-center transition">
+          <div class="text-2xl">📸</div>
+          <div class="text-xs font-semibold mt-1">Foto Gemini AI</div>
+        </button>
+        <button onclick="setAddMode('barcode')" data-addmode="barcode" class="addmode-btn card rounded-2xl p-3 text-center transition">
+          <div class="text-2xl">📊</div>
+          <div class="text-xs font-semibold mt-1">Codice a Barre</div>
+        </button>
+        <button onclick="setAddMode('search')" data-addmode="search" class="addmode-btn card rounded-2xl p-3 text-center transition">
+          <div class="text-2xl">🔎</div>
+          <div class="text-xs font-semibold mt-1">Nome Libro</div>
+        </button>
+      </div>
+
+      <!-- Mode A: Photo to Gemini AI -->
+      <div id="panel-photo" class="card rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="font-semibold text-sm">Scatta o carica la foto del libro</h3>
+          <p class="text-xs text-muted mt-0.5">Copertina, dorso o retro col codice a barre: Gemini AI riconosce titolo, autore, genere, pagine e ISBN.</p>
+        </div>
+        <label class="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-theme surface-alt cursor-pointer hover:opacity-90 transition">
+          <span class="text-3xl">📷</span>
+          <span class="text-sm font-medium">Tocca per scattare foto o scegliere immagine</span>
+          <span class="text-xs text-muted">Su Android apre direttamente la fotocamera</span>
+          <input id="photo-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoSelected(event)" />
+        </label>
+        <div id="photo-preview-box" class="hidden flex items-center gap-3 p-3 rounded-xl surface-alt">
+          <img id="photo-preview-img" class="w-16 h-20 object-cover rounded-lg border border-theme" alt="Anteprima" />
+          <div class="flex-1 min-w-0">
+            <p id="photo-status" class="text-sm font-medium">Analisi con Gemini AI in corso...</p>
+            <p class="text-xs text-muted mt-0.5">Di solito richiede 2–5 secondi</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode B: Barcode Scanner -->
+      <div id="panel-barcode" class="hidden card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-semibold text-sm">Scansiona codice a barre ISBN</h3>
+            <p class="text-xs text-muted mt-0.5">Inquadra il codice EAN-13 sul retro del libro oppure inseriscilo a mano.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-start-scan" onclick="startBarcodeScanner()" class="btn-accent px-4 py-2.5 rounded-xl text-sm font-medium">Avvia fotocamera live</button>
+          <button id="btn-stop-scan" onclick="stopBarcodeScanner()" class="hidden px-4 py-2.5 rounded-xl text-sm font-medium surface-alt border border-theme">Ferma fotocamera</button>
+          <label class="px-4 py-2.5 rounded-xl text-sm font-medium surface-alt border border-theme cursor-pointer">
+            📷 Foto codice a barre
+            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleBarcodePhoto(event)" />
+          </label>
+        </div>
+        <div id="barcode-reader" class="hidden overflow-hidden rounded-xl border border-theme"></div>
+        <div class="flex gap-2 pt-1">
+          <input id="manual-isbn" type="text" inputmode="numeric" placeholder="Oppure digita ISBN (es. 9788806219338)"
+            class="flex-1 px-3 py-2.5 rounded-xl surface-alt border border-theme text-sm" />
+          <button onclick="lookupIsbnManual()" class="px-4 py-2.5 rounded-xl surface-alt border border-theme text-sm font-medium">Cerca</button>
+        </div>
+      </div>
+
+      <!-- Mode C: Search by Name -->
+      <div id="panel-search" class="hidden card rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="font-semibold text-sm">Cerca per titolo o autore</h3>
+          <p class="text-xs text-muted mt-0.5">Cerca su Google Books e Open Library per compilare automaticamente i campi.</p>
+        </div>
+        <div class="flex gap-2">
+          <input id="book-query-input" type="text" placeholder="Es. Il nome della rosa Umberto Eco"
+            onkeydown="if(event.key==='Enter') runBookSearch()"
+            class="flex-1 px-3 py-2.5 rounded-xl surface-alt border border-theme text-sm" />
+          <button onclick="runBookSearch()" class="btn-accent px-4 py-2.5 rounded-xl text-sm font-medium">Cerca</button>
+        </div>
+        <div id="search-results" class="space-y-2"></div>
+      </div>
+
+      <!-- Unified Book Form (Pre-filled by Photo / Barcode / Search, or Manual) -->
+      <form id="book-form" onsubmit="submitBookForm(event)" class="card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 id="form-heading" class="font-semibold text-sm">Dettagli libro da salvare</h3>
+          <button type="button" onclick="resetBookForm()" class="text-xs text-muted underline">Pulisci</button>
+        </div>
+        <input type="hidden" id="f-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-muted mb-1">Titolo *</label>
+            <input id="f-title" required type="text" class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" placeholder="Titolo del libro" />
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">Autore *</label>
+            <input id="f-author" required type="text" class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" placeholder="Nome Cognome" />
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">Genere</label>
+            <select id="f-genre" class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">Numero Pagine</label>
+            <input id="f-pages" type="number" min="0" class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" placeholder="es. 320" />
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">ISBN</label>
+            <input id="f-isbn" type="text" class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" placeholder="978..." />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-muted mb-1">URL Copertina (opzionale)</label>
+            <input id="f-cover" type="url" class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" placeholder="https://..." />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+          <input id="f-read" type="checkbox" class="w-5 h-5 rounded accent-emerald-600" />
+          <span class="text-sm font-medium">Già letto</span>
+        </label>
+
+        <div class="flex gap-2 pt-2">
+          <button id="btn-save-book" type="submit" class="flex-1 btn-accent py-2.5 rounded-xl text-sm font-semibold">Salva nel Google Sheet</button>
+          <button id="btn-delete-book" type="button" onclick="confirmDeleteEditing()" class="hidden px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium">Elimina</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION (Android) -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-theme card flex items-center justify-around h-16 px-2">
+    <button onclick="switchTab('library')" data-tab="library" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-xs">
+      <span class="text-lg">📚</span><span>Libreria</span>
+    </button>
+    <button onclick="switchTab('analytics')" data-tab="analytics" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-xs">
+      <span class="text-lg">📊</span><span>Analytics</span>
+    </button>
+    <button onclick="switchTab('add')" data-tab="add" class="mob-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1 text-xs">
+      <span class="text-lg">➕</span><span>Aggiungi</span>
+    </button>
+  </nav>
+
+  <!-- SETTINGS MODAL (Standalone PWA mode) -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4">
+    <div class="card rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">Connessione Google Sheet</h3>
+        <button onclick="closeSettings()" class="text-muted text-xl">×</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-muted mb-1">URL Web App Google Apps Script</label>
+          <input id="cfg-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-muted mb-1">Token segreto (solo se impostato in APP_TOKEN)</label>
+          <input id="cfg-token" type="password" placeholder="Opzionale"
+            class="w-full px-3 py-2 rounded-xl surface-alt border border-theme text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeSettings()" class="px-4 py-2 rounded-xl surface-alt border border-theme text-sm">Annulla</button>
+        <button onclick="saveSettings()" class="btn-accent px-4 py-2 rounded-xl text-sm font-semibold">Salva e Connetti</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GENRES = [
+      'Classici',
+      'Narrativa',
+      'Storia',
+      'Filosofia',
+      'Politica e Geopolitica',
+      'Economia e Management',
+      'Scienza e Divulgazione',
+      'Religione e Spiritualità',
+      'Fantascienza e Fantasy',
+      'Giallo e Thriller',
+      'Saggistica e Società',
+      'Reportage e Biografie'
+    ];
+
+    const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
+    let BOOKS = [];
+    let currentTab = 'library';
+    let statusFilter = 'all';
+    let analyticsScope = 'read';
+    let genreMetric = 'count';
+    let html5Qr = null;
+
+    // ---- INIT ----
+    (function init() {
+      // Theme
+      if (localStorage.getItem('lib_dark') === '1') {
+        document.documentElement.classList.add('dark');
+        document.getElementById('theme-btn').textContent = '☀️';
+      }
+      // Populate genre selects
+      const gf = document.getElementById('genre-filter');
+      const fg = document.getElementById('f-genre');
+      GENRES.forEach(g => {
+        gf.insertAdjacentHTML('beforeend', `<option value="${esc(g)}">${esc(g)}</option>`);
+        fg.insertAdjacentHTML('beforeend', `<option value="${esc(g)}">${esc(g)}</option>`);
+      });
+
+      if (!IS_GAS) {
+        document.getElementById('settings-btn').classList.remove('hidden');
+        if (!getApiUrl()) {
+          document.getElementById('setup-banner').classList.remove('hidden');
+        }
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+      }
+
+      switchTab('library');
+      setStatusFilter('all');
+      setAddMode('photo');
+      loadBooks();
+    })();
+
+    function getApiUrl() { return (localStorage.getItem('lib_api_url') || '').trim(); }
+    function getApiToken() { return (localStorage.getItem('lib_api_token') || '').trim(); }
+
+    // ---- UNIFIED BACKEND CALLER (Works in both GAS and Standalone PWA) ----
+    function apiCall(action, payload = {}) {
+      return new Promise((resolve, reject) => {
+        if (IS_GAS) {
+          const runner = google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))));
+          switch (action) {
+            case 'getBooks': runner.getBooks(); break;
+            case 'addBook': runner.addBook(payload); break;
+            case 'toggleRead': runner.toggleRead(payload.id, payload.read); break;
+            case 'updateBook': runner.updateBook(payload); break;
+            case 'deleteBook': runner.deleteBook(payload.id); break;
+            case 'lookupByIsbn': runner.lookupByIsbn(payload.isbn); break;
+            case 'searchBooks': runner.searchBooks(payload.query); break;
+            case 'analyzePhoto': runner.analyzeBookPhoto(payload.imageBase64, payload.mimeType); break;
+            default: reject(new Error('Azione non supportata: ' + action));
+          }
+          return;
+        }
+        const url = getApiUrl();
+        if (!url) {
+          reject(new Error('Configura prima l\'URL Google Apps Script nelle impostazioni ⚙️.'));
+          return;
+        }
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify({ action, payload, token: getApiToken() })
+        })
+          .then(r => r.json())
+          .then(res => {
+            if (!res.ok) throw new Error(res.error || 'Errore sconosciuto');
+            resolve(res.data);
+          })
+          .catch(reject);
+      });
+    }
+
+    // ---- DATA LOADING ----
+    async function loadBooks(showMsg = false) {
+      if (!IS_GAS && !getApiUrl()) {
+        document.getElementById('header-subtitle').textContent = 'Non connesso';
+        return;
+      }
+      document.getElementById('header-subtitle').textContent = 'Sincronizzazione...';
+      try {
+        BOOKS = await apiCall('getBooks');
+        updateHeaderStats();
+        renderLibrary();
+        renderAnalytics();
+        if (showMsg) toast('Libreria aggiornata dal Google Sheet!');
+      } catch (err) {
+        document.getElementById('header-subtitle').textContent = 'Errore connessione';
+        toast('Errore: ' + err.message, true);
+      }
+    }
+
+    function updateHeaderStats() {
+      const total = BOOKS.length;
+      const read = BOOKS.filter(b => b.read).length;
+      const pagesRead = BOOKS.filter(b => b.read).reduce((s, b) => s + (b.pages || 0), 0);
+      document.getElementById('header-subtitle').textContent =
+        `${read}/${total} letti · ${pagesRead.toLocaleString('it-IT')} pagine`;
+    }
+
+    // ---- TABS & UI HELPERS ----
+    function switchTab(tab) {
+      if (currentTab === 'add' && tab !== 'add') stopBarcodeScanner();
+      currentTab = tab;
+      ['library', 'analytics', 'add'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.style.background = active ? 'var(--surface)' : 'transparent';
+        btn.style.fontWeight = active ? '600' : '400';
+      });
+      document.querySelectorAll('.mob-tab').forEach(btn => {
+        btn.classList.toggle('nav-active', btn.dataset.tab === tab);
+        if (btn.dataset.tab !== tab) btn.classList.add('text-muted');
+        else btn.classList.remove('text-muted');
+      });
+      if (tab === 'analytics') renderAnalytics();
+    }
+
+    function toggleDark() {
+      const dark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('lib_dark', dark ? '1' : '0');
+      document.getElementById('theme-btn').textContent = dark ? '☀️' : '🌙';
+    }
+
+    function toast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.borderColor = isErr ? '#DC2626' : 'var(--accent)';
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3500);
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    // ---- TAB 1: LIBRARY ----
+    function setStatusFilter(st) {
+      statusFilter = st;
+      document.querySelectorAll('.status-pill').forEach(btn => {
+        const active = btn.dataset.status === st;
+        btn.style.background = active ? 'var(--accent)' : 'var(--surface-alt)';
+        btn.style.color = active ? (document.documentElement.classList.contains('dark') ? '#141210' : '#fff') : 'var(--ink)';
+      });
+      renderLibrary();
+    }
+
+    function getFilteredBooks() {
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const g = document.getElementById('genre-filter').value;
+      const sort = document.getElementById('sort-select').value;
+
+      let list = BOOKS.filter(b => {
+        if (statusFilter === 'read' && !b.read) return false;
+        if (statusFilter === 'unread' && b.read) return false;
+        if (g && b.genre !== g) return false;
+        if (q) {
+          const hay = `${b.title} ${b.author} ${b.genre} ${b.isbn}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'title-asc') return a.title.localeCompare(b.title, 'it');
+        if (sort === 'author-asc') return a.author.localeCompare(b.author, 'it');
+        if (sort === 'pages-desc') return (b.pages || 0) - (a.pages || 0);
+        if (sort === 'pages-asc') return (a.pages || 99999) - (b.pages || 99999);
+        return (b.id || 0) - (a.id || 0);
+      });
+      return list;
+    }
+
+    function renderLibrary() {
+      const list = getFilteredBooks();
+      document.getElementById('results-count').textContent = `${list.length} libri`;
+      const container = document.getElementById('books-list');
+      if (!list.length) {
+        container.innerHTML = `<div class="col-span-full text-center py-12 text-muted text-sm">Nessun libro trovato con questi filtri.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(b => {
+        const coverHtml = b.cover
+          ? `<img src="${esc(b.cover)}" loading="lazy" alt="" class="w-12 h-16 object-cover rounded-lg border border-theme shrink-0 surface-alt" onerror="this.style.display='none'" />`
+          : `<div class="w-12 h-16 rounded-lg border border-theme shrink-0 flex items-center justify-center text-xs font-bold text-center px-1 surface-alt text-muted">${esc(b.title.slice(0, 2).toUpperCase())}</div>`;
+
+        return `
+          <article class="card rounded-2xl p-3.5 flex gap-3 items-start hover:shadow-sm transition">
+            ${coverHtml}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-semibold text-sm leading-snug line-clamp-2">${esc(b.title)}</h3>
+                <button onclick="editBook(${b.id})" title="Modifica" class="text-muted hover:opacity-70 text-xs shrink-0 px-1">✏️</button>
+              </div>
+              <p class="text-xs text-muted truncate mt-0.5">${esc(b.author)}</p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                <span class="text-[11px] px-2 py-0.5 rounded-md surface-alt text-muted">${esc(b.genre)}</span>
+                ${b.pages ? `<span class="text-[11px] text-muted font-mono">${b.pages} pag.</span>` : ''}
+              </div>
+              <div class="mt-2.5 flex items-center justify-between">
+                <button onclick="handleToggleRead(${b.id})"
+                  class="px-3 py-1 rounded-full text-xs font-semibold transition ${b.read ? 'badge-read' : 'badge-unread'}">
+                  ${b.read ? '✓ Letto' : '○ Segna letto'}
+                </button>
+                <span class="text-[11px] text-muted font-mono">#${b.id}</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function handleToggleRead(id) {
+      const book = BOOKS.find(b => b.id === id);
+      if (!book) return;
+      const prev = book.read;
+      book.read = !prev;
+      updateHeaderStats();
+      renderLibrary();
+      try {
+        await apiCall('toggleRead', { id, read: book.read });
+        toast(book.read ? `Segnato come letto: ${book.title}` : `Spostato in "Da leggere": ${book.title}`);
+      } catch (err) {
+        book.read = prev;
+        updateHeaderStats();
+        renderLibrary();
+        toast('Errore salvataggio: ' + err.message, true);
+      }
+    }
+
+    function pickRandomBook() {
+      const pool = getFilteredBooks().filter(b => !b.read);
+      if (!pool.length) {
+        toast('Nessun libro "Da leggere" con i filtri attuali!');
+        return;
+      }
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      document.getElementById('random-pick-title').textContent = chosen.title;
+      document.getElementById('random-pick-meta').textContent = `${chosen.author} · ${chosen.genre} · ${chosen.pages || '?'} pagine`;
+      document.getElementById('random-pick').classList.remove('hidden');
+    }
+
+    // ---- TAB 2: ANALYTICS ----
+    function setAnalyticsScope(sc) {
+      analyticsScope = sc;
+      renderAnalytics();
+    }
+
+    function setGenreMetric(m) {
+      genreMetric = m;
+      renderAnalytics();
+    }
+
+    function renderAnalytics() {
+      document.querySelectorAll('.scope-btn').forEach(btn => {
+        const active = btn.dataset.scope === analyticsScope;
+        btn.style.background = active ? 'var(--surface)' : 'transparent';
+        btn.style.fontWeight = active ? '600' : '400';
+      });
+      ['count', 'pages'].forEach(m => {
+        const btn = document.getElementById('gm-' + m);
+        btn.style.background = genreMetric === m ? 'var(--surface)' : 'transparent';
+      });
+
+      const totalBooks = BOOKS.length;
+      const readBooks = BOOKS.filter(b => b.read);
+      const unreadBooks = BOOKS.filter(b => !b.read);
+      const scoped = analyticsScope === 'read' ? readBooks : (analyticsScope === 'unread' ? unreadBooks : BOOKS);
+
+      const scopedPages = scoped.reduce((s, b) => s + (b.pages || 0), 0);
+      const avgPages = scoped.length ? Math.round(scopedPages / scoped.length) : 0;
+      const uniqueAuthors = new Set(scoped.map(b => b.author).filter(Boolean)).size;
+      const pct = totalBooks ? Math.round((readBooks.length / totalBooks) * 100) : 0;
+
+      document.getElementById('kpi-grid').innerHTML = [
+        { label: analyticsScope === 'read' ? 'Libri Letti' : (analyticsScope === 'unread' ? 'Da Leggere' : 'Libri Totali'), val: scoped.length, sub: `su ${totalBooks} posseduti` },
+        { label: 'Pagine Totali', val: scopedPages.toLocaleString('it-IT'), sub: `media ${avgPages} pag./libro` },
+        { label: 'Autori Unici', val: uniqueAuthors, sub: 'normalizzati' },
+        { label: 'Da Leggere', val: unreadBooks.length, sub: `${unreadBooks.reduce((s, b) => s + (b.pages || 0), 0).toLocaleString('it-IT')} pagine in attesa` }
+      ].map(k => `
+        <div class="card rounded-2xl p-4">
+          <p class="text-xs text-muted">${k.label}</p>
+          <p class="text-2xl font-bold mt-1 font-mono">${k.val}</p>
+          <p class="text-xs text-muted mt-1">${k.sub}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('completion-label').textContent = `${readBooks.length}/${totalBooks} (${pct}%)`;
+      document.getElementById('completion-bar').style.width = pct + '%';
+
+      // Genres bar chart
+      const genreStats = {};
+      scoped.forEach(b => {
+        const g = b.genre || 'Narrativa';
+        if (!genreStats[g]) genreStats[g] = { count: 0, pages: 0 };
+        genreStats[g].count += 1;
+        genreStats[g].pages += (b.pages || 0);
+      });
+      const genreEntries = Object.entries(genreStats).sort((a, b) => b[1][genreMetric] - a[1][genreMetric]);
+      const maxG = Math.max(1, ...genreEntries.map(e => e[1][genreMetric]));
+
+      document.getElementById('chart-genres').innerHTML = genreEntries.map(([g, st]) => {
+        const val = st[genreMetric];
+        const w = Math.max(4, Math.round((val / maxG) * 100));
+        return `
+          <div class="cursor-pointer group" onclick="filterByGenre('${esc(g)}')">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-medium group-hover:underline">${esc(g)}</span>
+              <span class="font-mono text-muted">${genreMetric === 'pages' ? val.toLocaleString('it-IT') + ' pag.' : val + ' libri'}</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full surface-alt overflow-hidden">
+              <div class="h-full rounded-full" style="width:${w}%; background: var(--accent);"></div>
+            </div>
+          </div>
+        `;
+      }).join('') || '<p class="text-xs text-muted">Nessun dato.</p>';
+
+      // Top 12 Authors (stacked read vs unread)
+      const authorStats = {};
+      BOOKS.forEach(b => {
+        const a = b.author || 'Autori vari';
+        if (a === 'Autori vari') return;
+        if (!authorStats[a]) authorStats[a] = { read: 0, unread: 0, total: 0 };
+        if (b.read) authorStats[a].read += 1; else authorStats[a].unread += 1;
+        authorStats[a].total += 1;
+      });
+      const topAuthors = Object.entries(authorStats)
+        .sort((a, b) => {
+          if (analyticsScope === 'read') return (b[1].read - a[1].read) || (b[1].total - a[1].total);
+          if (analyticsScope === 'unread') return (b[1].unread - a[1].unread) || (b[1].total - a[1].total);
+          return b[1].total - a[1].total;
+        })
+        .slice(0, 12);
+      const maxA = Math.max(1, ...topAuthors.map(e => e[1].total));
+
+      document.getElementById('chart-authors').innerHTML = topAuthors.map(([a, st]) => {
+        const wRead = Math.round((st.read / maxA) * 100);
+        const wUnread = Math.round((st.unread / maxA) * 100);
+        return `
+          <div class="cursor-pointer group" onclick="filterByAuthor('${esc(a)}')">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-medium truncate pr-2 group-hover:underline">${esc(a)}</span>
+              <span class="font-mono text-muted shrink-0">${st.read} letti / ${st.total} tot</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full surface-alt overflow-hidden flex">
+              <div class="h-full" style="width:${wRead}%; background: var(--read);"></div>
+              <div class="h-full" style="width:${wUnread}%; background: #A8A29E;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Length buckets
+      const buckets = [
+        { label: 'Brevi (< 180 pag.)', count: 0 },
+        { label: 'Medi (180 – 350)', count: 0 },
+        { label: 'Lunghi (351 – 550)', count: 0 },
+        { label: 'Mattoni (> 550 pag.)', count: 0 }
+      ];
+      scoped.forEach(b => {
+        const p = b.pages || 0;
+        if (p < 180) buckets[0].count++;
+        else if (p <= 350) buckets[1].count++;
+        else if (p <= 550) buckets[2].count++;
+        else buckets[3].count++;
+      });
+      document.getElementById('chart-lengths').innerHTML = buckets.map(bk => `
+        <div class="p-3 rounded-xl surface-alt border border-theme">
+          <p class="text-xs text-muted">${bk.label}</p>
+          <p class="text-xl font-bold font-mono mt-1">${bk.count}</p>
+          <p class="text-[11px] text-muted">${scoped.length ? Math.round((bk.count / scoped.length) * 100) : 0}%</p>
+        </div>
+      `).join('');
+    }
+
+    function filterByGenre(g) {
+      document.getElementById('genre-filter').value = g;
+      document.getElementById('search-input').value = '';
+      switchTab('library');
+      renderLibrary();
+    }
+
+    function filterByAuthor(a) {
+      document.getElementById('genre-filter').value = '';
+      document.getElementById('search-input').value = a;
+      switchTab('library');
+      renderLibrary();
+    }
+
+    // ---- TAB 3: ADD / EDIT BOOK ----
+    function setAddMode(mode) {
+      if (mode !== 'barcode') stopBarcodeScanner();
+      ['photo', 'barcode', 'search'].forEach(m => {
+        document.getElementById('panel-' + m).classList.toggle('hidden', m !== mode);
+      });
+      document.querySelectorAll('.addmode-btn').forEach(btn => {
+        const active = btn.dataset.addmode === mode;
+        btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
+        btn.style.background = active ? 'var(--accent-soft)' : 'var(--surface)';
+      });
+    }
+
+    function fillBookForm(data) {
+      if (data.title) document.getElementById('f-title').value = data.title;
+      if (data.author) document.getElementById('f-author').value = data.author;
+      if (data.genre && GENRES.includes(data.genre)) document.getElementById('f-genre').value = data.genre;
+      if (data.pages) document.getElementById('f-pages').value = data.pages;
+      if (data.isbn) document.getElementById('f-isbn').value = data.isbn;
+      if (data.cover) document.getElementById('f-cover').value = data.cover;
+      document.getElementById('book-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function resetBookForm() {
+      document.getElementById('book-form').reset();
+      document.getElementById('f-id').value = '';
+      document.getElementById('form-heading').textContent = 'Dettagli libro da salvare';
+      document.getElementById('btn-save-book').textContent = 'Salva nel Google Sheet';
+      document.getElementById('btn-delete-book').classList.add('hidden');
+    }
+
+    function editBook(id) {
+      const b = BOOKS.find(x => x.id === id);
+      if (!b) return;
+      switchTab('add');
+      document.getElementById('f-id').value = b.id;
+      document.getElementById('f-title').value = b.title;
+      document.getElementById('f-author').value = b.author;
+      document.getElementById('f-genre').value = GENRES.includes(b.genre) ? b.genre : 'Narrativa';
+      document.getElementById('f-pages').value = b.pages || '';
+      document.getElementById('f-isbn').value = b.isbn || '';
+      document.getElementById('f-cover').value = b.cover || '';
+      document.getElementById('f-read').checked = Boolean(b.read);
+      document.getElementById('form-heading').textContent = `Modifica libro #${b.id}`;
+      document.getElementById('btn-save-book').textContent = 'Aggiorna nel Google Sheet';
+      document.getElementById('btn-delete-book').classList.remove('hidden');
+      document.getElementById('book-form').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function submitBookForm(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-save-book');
+      const editId = document.getElementById('f-id').value;
+      const payload = {
+        id: editId ? Number(editId) : undefined,
+        title: document.getElementById('f-title').value.trim(),
+        author: document.getElementById('f-author').value.trim(),
+        genre: document.getElementById('f-genre').value,
+        pages: Number(document.getElementById('f-pages').value) || 0,
+        isbn: document.getElementById('f-isbn').value.trim(),
+        cover: document.getElementById('f-cover').value.trim(),
+        read: document.getElementById('f-read').checked
+      };
+      btn.disabled = true;
+      btn.textContent = 'Salvataggio...';
+      try {
+        if (editId) {
+          const updated = await apiCall('updateBook', payload);
+          const idx = BOOKS.findIndex(b => b.id === updated.id);
+          if (idx >= 0) BOOKS[idx] = updated;
+          toast('Libro aggiornato!');
+        } else {
+          const created = await apiCall('addBook', payload);
+          BOOKS.push(created);
+          toast(`Aggiunto: ${created.title}`);
+        }
+        resetBookForm();
+        updateHeaderStats();
+        renderLibrary();
+        switchTab('library');
+      } catch (err) {
+        toast('Errore: ' + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = editId ? 'Aggiorna nel Google Sheet' : 'Salva nel Google Sheet';
+      }
+    }
+
+    async function confirmDeleteEditing() {
+      const id = Number(document.getElementById('f-id').value);
+      if (!id || !confirm('Eliminare definitivamente questo libro dal Google Sheet?')) return;
+      try {
+        await apiCall('deleteBook', { id });
+        BOOKS = BOOKS.filter(b => b.id !== id);
+        resetBookForm();
+        updateHeaderStats();
+        renderLibrary();
+        switchTab('library');
+        toast('Libro eliminato.');
+      } catch (err) {
+        toast('Errore eliminazione: ' + err.message, true);
+      }
+    }
+
+    // ---- GEMINI PHOTO ANALYSIS ----
+    async function handlePhotoSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const previewBox = document.getElementById('photo-preview-box');
+      const previewImg = document.getElementById('photo-preview-img');
+      const statusEl = document.getElementById('photo-status');
+      previewBox.classList.remove('hidden');
+      statusEl.textContent = 'Compressione e invio a Gemini AI...';
+
+      try {
+        const dataUrl = await compressImage(file, 1024, 0.82);
+        previewImg.src = dataUrl;
+        const result = await apiCall('analyzePhoto', { imageBase64: dataUrl, mimeType: 'image/jpeg' });
+        fillBookForm(result);
+        statusEl.textContent = `Riconosciuto: ${result.title || 'Controlla i campi sotto'}`;
+        toast('Libro riconosciuto da Gemini! Controlla e premi Salva.');
+      } catch (err) {
+        statusEl.textContent = 'Errore analisi: ' + err.message;
+        toast('Errore Gemini: ' + err.message, true);
+      }
+    }
+
+    function compressImage(file, maxDim, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ---- BARCODE SCANNER (LIVE + PHOTO FALLBACK) ----
+    async function startBarcodeScanner() {
+      const box = document.getElementById('barcode-reader');
+      box.classList.remove('hidden');
+      document.getElementById('btn-start-scan').classList.add('hidden');
+      document.getElementById('btn-stop-scan').classList.remove('hidden');
+      try {
+        html5Qr = new Html5Qrcode('barcode-reader');
+        await html5Qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 260, height: 120 }, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8] },
+          async decodedText => {
+            await stopBarcodeScanner();
+            document.getElementById('manual-isbn').value = decodedText;
+            toast('Codice a barre letto: ' + decodedText);
+            await runIsbnLookup(decodedText);
+          },
+          () => {}
+        );
+      } catch (err) {
+        stopBarcodeScanner();
+        toast('Fotocamera live bloccata qui: usa il tasto "📷 Foto codice a barre" o la PWA esterna.', true);
+      }
+    }
+
+    async function stopBarcodeScanner() {
+      document.getElementById('btn-start-scan').classList.remove('hidden');
+      document.getElementById('btn-stop-scan').classList.add('hidden');
+      document.getElementById('barcode-reader').classList.add('hidden');
+      if (html5Qr) {
+        try { await html5Qr.stop(); await html5Qr.clear(); } catch (e) {}
+        html5Qr = null;
+      }
+    }
+
+    async function handleBarcodePhoto(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      toast('Lettura codice a barre dalla foto...');
+      try {
+        const tmp = new Html5Qrcode('barcode-reader');
+        const decoded = await tmp.scanFile(file, false);
+        document.getElementById('manual-isbn').value = decoded;
+        await runIsbnLookup(decoded);
+      } catch (e) {
+        // Fallback: manda la foto direttamente a Gemini AI che legge sia il codice che la copertina!
+        toast('Decodifica locale fallita, passo a Gemini AI...');
+        await handlePhotoSelected(event);
+      }
+    }
+
+    async function lookupIsbnManual() {
+      const isbn = document.getElementById('manual-isbn').value.trim();
+      if (!isbn) return;
+      await runIsbnLookup(isbn);
+    }
+
+    async function runIsbnLookup(isbn) {
+      toast('Ricerca ISBN ' + isbn + '...');
+      try {
+        const res = await apiCall('lookupByIsbn', { isbn });
+        if (!res.found) {
+          document.getElementById('f-isbn').value = isbn;
+          toast('ISBN non trovato nei cataloghi: prova con la foto Gemini AI o inserisci il titolo.', true);
+          return;
+        }
+        fillBookForm(res);
+        toast('Trovato: ' + res.title);
+      } catch (err) {
+        toast('Errore ricerca ISBN: ' + err.message, true);
+      }
+    }
+
+    // ---- SEARCH BY BOOK NAME ----
+    async function runBookSearch() {
+      const q = document.getElementById('book-query-input').value.trim();
+      if (!q) return;
+      const box = document.getElementById('search-results');
+      box.innerHTML = '<p class="text-xs text-muted py-2">Ricerca in corso...</p>';
+      try {
+        const results = await apiCall('searchBooks', { query: q });
+        if (!results.length) {
+          box.innerHTML = '<p class="text-xs text-muted py-2">Nessun risultato trovato. Puoi compilare il modulo qui sotto.</p>';
+          return;
+        }
+        window._searchResults = results;
+        box.innerHTML = results.map((r, i) => `
+          <button type="button" onclick="selectSearchResult(${i})"
+            class="w-full text-left p-2.5 rounded-xl surface-alt border border-theme hover:opacity-90 flex items-center gap-3">
+            ${r.cover ? `<img src="${esc(r.cover)}" class="w-10 h-14 object-cover rounded border border-theme shrink-0" alt="" />` : '<div class="w-10 h-14 rounded surface-alt border border-theme shrink-0 flex items-center justify-center text-xs">📖</div>'}
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold text-sm truncate">${esc(r.title)}</p>
+              <p class="text-xs text-muted truncate">${esc(r.author || 'Autore sconosciuto')}</p>
+              <p class="text-[11px] text-muted mt-0.5">${esc(r.genre)} · ${r.pages ? r.pages + ' pag.' : 'pag. n/d'} · ${esc(r.source)}</p>
+            </div>
+          </button>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = `<p class="text-xs text-red-500 py-2">Errore: ${esc(err.message)}</p>`;
+      }
+    }
+
+    function selectSearchResult(idx) {
+      const item = window._searchResults && window._searchResults[idx];
+      if (!item) return;
+      fillBookForm(item);
+      toast('Campi compilati! Controlla e premi Salva.');
+    }
+
+    // ---- SETTINGS MODAL ----
+    function openSettings() {
+      document.getElementById('cfg-url').value = getApiUrl();
+      document.getElementById('cfg-token').value = getApiToken();
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+    function closeSettings() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+    function saveSettings() {
+      localStorage.setItem('lib_api_url', document.getElementById('cfg-url').value.trim());
+      localStorage.setItem('lib_api_token', document.getElementById('cfg-token').value.trim());
+      document.getElementById('setup-banner').classList.add('hidden');
+      closeSettings();
+      loadBooks(true);
+    }
+  </script>
+</body>
+</html>
